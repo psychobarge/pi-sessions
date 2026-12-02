@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import json
+import re
 from datetime import datetime, timezone
 
+import pytest
 from conftest import SID, USAGE, assistant, header, text, user, write_jsonl, write_transcript
 
+import pi_sessions.core.parser as parser_mod
 from pi_sessions.core.parser import (
+    _read_token_stats,
     compute_token_stats,
     iter_conversation,
     read_conversation_tail,
@@ -212,3 +217,65 @@ def test_tail_reads_only_end_of_file(tmp_path):
     assert len(tail) == 5
     # the freshest entries win
     assert tail[-1].text.endswith("199")
+
+
+def _tool_result(eid: str, parent: str) -> dict:
+    return {
+        "type": "message",
+        "id": eid,
+        "parentId": parent,
+        "timestamp": "2026-10-14T14:41:06.000Z",
+        "message": {"role": "toolResult", "toolCallId": "t", "content": [text("x" * 500)]},
+    }
+
+
+def _compact(objs: list[dict]) -> str:
+    """pi writes compact JSON, the form the toolResult fast path recognizes."""
+    return "".join(json.dumps(o, separators=(",", ":")) + "\n" for o in objs)
+
+
+def _system(eid: str, parent: str) -> dict:
+    return {
+        "type": "message",
+        "id": eid,
+        "parentId": parent,
+        "timestamp": "2026-10-14T14:41:07.000Z",
+        "message": {"role": "system", "content": "s"},
+    }
+
+
+def test_tool_results_skipped_unparsed_give_the_same_stats(tmp_path, monkeypatch):
+    f = tmp_path / "s.jsonl"
+    objs = [
+        header(),
+        user("u0", None, "hi"),
+        assistant("a0", "u0", [text("calling")], USAGE),
+        _tool_result("r0", "a0"),
+        _system("y0", "r0"),
+        assistant("a1", "y0", [text("done")], USAGE),
+        _tool_result("r1", "a0"),  # a second branch, its leaf a tool result
+    ]
+    f.write_text(_compact(objs), encoding="utf-8")
+    fast = _read_token_stats(f)
+    assert fast[0].branches == 2 and fast[2] == {"a1", "r1"}
+    monkeypatch.setattr(parser_mod, "_TREE_ONLY_LINE", re.compile(rb"(?!)"))
+    assert _read_token_stats(f) == fast
+
+
+@pytest.mark.parametrize("separators", [(", ", ": "), (",", ":")])
+def test_tool_result_in_another_key_order_still_counts(tmp_path, separators):
+    f = tmp_path / "s.jsonl"
+    reordered = {"message": {"role": "toolResult"}, "type": "message", "id": "r0", "parentId": "a0"}
+    objs = [header(), assistant("a0", None, [text("x")], USAGE), reordered]
+    f.write_text("".join(json.dumps(o, separators=separators) + "\n" for o in objs), "utf-8")
+    stats, _, leaves = _read_token_stats(f)
+    assert leaves == {"r0"} and stats.messages == 1
+
+
+def test_tool_result_still_being_written_is_left_for_later(tmp_path):
+    f = tmp_path / "s.jsonl"
+    done = _compact([header(), assistant("a0", None, [text("x")], USAGE)])
+    cut = _compact([_tool_result("r0", "a0")])[:-40]  # no newline yet
+    f.write_text(done + cut, encoding="utf-8")
+    _, end, leaves = _read_token_stats(f)
+    assert end == len(done.encode()) and leaves == {"a0"}

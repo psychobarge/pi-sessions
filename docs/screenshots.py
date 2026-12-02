@@ -24,14 +24,17 @@ U = lambda i, p, t, ts: {
 }
 
 
-def A(i, p, blocks, ts, n):
+QWEN, GEMMA = "unsloth/Qwen3.8-27B-GGUF", "unsloth/gemma-4-26B-A4B-GGUF"
+
+
+def A(i, p, blocks, ts, n, model):
     usage = {
         "input": n,
         "output": n // 8,
         "cacheRead": n * 3,
         "cacheWrite": 0,
         "totalTokens": n * 4,
-        "cost": {"total": n / 400_000},
+        "cost": {"total": 0},  # local inference
     }
     return {
         "type": "message",
@@ -41,8 +44,8 @@ def A(i, p, blocks, ts, n):
         "message": {
             "role": "assistant",
             "content": blocks,
-            "provider": "anthropic",
-            "model": "claude-sonnet-5-5",
+            "provider": "llama.cpp",
+            "model": model,
             "usage": usage,
         },
     }
@@ -52,7 +55,7 @@ T = lambda t: {"type": "text", "text": t}
 C = lambda name, **a: {"type": "toolCall", "name": name, "arguments": a}
 
 
-def session(cwd, day, sid, turns, age=0):
+def session(cwd, day, sid, turns, age=0, model=QWEN):
     Path(cwd).mkdir(parents=True, exist_ok=True)  # so Details shows no "does not exist"
     proj = root / ("--" + cwd.strip("/").replace("/", "-") + "--")
     proj.mkdir(parents=True, exist_ok=True)
@@ -62,7 +65,7 @@ def session(cwd, day, sid, turns, age=0):
     ]
     parent = None
     for k, (q, blocks, n) in enumerate(turns):
-        objs += [U(f"u{k}", parent, q, ts), A(f"a{k}", f"u{k}", blocks, ts, n)]
+        objs += [U(f"u{k}", parent, q, ts), A(f"a{k}", f"u{k}", blocks, ts, n, model)]
         parent = f"a{k}"
     f = proj / f"{ts.replace(':', '-').replace('.', '-')}_{sid}.jsonl"
     f.write_text("\n".join(map(json.dumps, objs)) + "\n")
@@ -72,30 +75,33 @@ def session(cwd, day, sid, turns, age=0):
 
 home = str(tmp / "code")
 session(
-    f"{home}/weather-api",
+    f"{home}/llama-server",
     18,
     1,
     [
         (
-            "Fix /forecast failing on accented cities",
+            "Prompt processing crawls at 32k context on my 3090, why?",
             [
-                C("read", path="src/routes/forecast.py"),
-                C("bash", command="pytest tests/test_forecast.py -q"),
+                C("bash", command="nvidia-smi --query-gpu=memory.used,memory.total --format=csv"),
+                C("read", path="run-qwen.sh"),
+                C("bash", command="llama-bench -m Qwen3.8-27B-UD-Q4_K_XL.gguf -p 4096 -n 128"),
                 T(
-                    "The city name is passed to the upstream URL **without encoding**, so `ç` breaks the request.\n\n"
-                    '```python\nurl = f"{BASE}/forecast?q={quote(city)}"\n```\n\nI added a test with `Besançon` and `Saint-Étienne`.'
+                    "Only **40 of 65 layers** are offloaded and flash attention is off, so the KV cache spills to RAM.\n\n"
+                    "```bash\nllama-server -m Qwen3.8-27B-UD-Q4_K_XL.gguf -ngl 99 -fa on \\\n"
+                    "  --ctx-size 32768 --cache-type-k q8_0 --cache-type-v q8_0\n```\n\n"
+                    "Fits in 23.1 GB. Prompt processing: **380 → 2,140 t/s**."
                 ),
             ],
             12000,
         ),
         (
-            "Good. Also cache the upstream responses for 10 minutes",
+            "Nice. Can we speed up generation with a draft model?",
             [
-                C("edit", path="src/upstream.py"),
-                C("bash", command="pytest -q"),
+                C("edit", path="run-qwen.sh"),
+                C("bash", command="./bench.sh --runs 5"),
                 T(
-                    "Done: responses are cached **per city and day** for 10 minutes with `functools.lru_cache` "
-                    "wrapped in a TTL. All 48 tests pass."
+                    "Added `-md Qwen3.8-0.6B-Q8_0.gguf --draft-max 16`: generation **34 → 57 t/s**, "
+                    "acceptance rate 71% on the coding prompts."
                 ),
             ],
             18000,
@@ -104,30 +110,31 @@ session(
     age=30,
 )
 session(
-    f"{home}/weather-api",
+    f"{home}/llama-server",
     16,
     2,
     [
         (
-            "Add rate limiting",
-            [C("read", path="src/app.py"), T("Added a token bucket per API key.")],
+            "Write a systemd unit that restarts llama-server on crash",
+            [C("write", path="llama-server.service"), T("Added `Restart=on-failure` and a health check.")],
             9000,
         )
     ],
     age=2 * 86400,
 )
 session(
-    f"{home}/blog",
+    f"{home}/obsidian-rag",
     17,
     3,
     [
         (
-            "Draft a post on moving to Astro",
-            [C("write", path="posts/jekyll-to-astro.md"), T("Draft written.")],
+            "Embed my vault with nomic-embed and store it in sqlite-vec",
+            [C("write", path="ingest.py"), T("4,812 notes chunked and embedded, 100% offline.")],
             15000,
         )
     ],
     age=86400,
+    model=GEMMA,
 )
 session(
     f"{home}/dotfiles",
@@ -135,31 +142,36 @@ session(
     4,
     [
         (
-            "Show git branch in the prompt",
-            [C("edit", path="zsh/prompt.zsh"), T("Uses `vcs_info`.")],
+            "Add a zsh alias to swap models with llama-swap",
+            [C("edit", path="zsh/aliases.zsh"), T("`lsw qwen` and `lsw gemma` hot-swap the model.")],
             4000,
         )
     ],
     age=6 * 86400,
+    model=GEMMA,
 )
 session(
-    f"{home}/invoice-parser",
+    f"{home}/quant-bench",
     9,
     5,
     [
         (
-            "Extract totals from PDFs",
-            [C("bash", command="ls samples/"), T("Using pdfplumber, then OCR as a fallback.")],
+            "Compare Q4_K_M, UD-Q4_K_XL and Q6_K on perplexity and t/s",
+            [
+                C("bash", command="llama-perplexity -m gemma-4-26B-A4B-Q6_K.gguf -f wiki.test.raw"),
+                T("UD-Q4_K_XL is within 0.3% PPL of Q6_K at 1.6x the speed."),
+            ],
             30000,
         )
     ],
     age=9 * 86400,
+    model=GEMMA,
 )
 session(
-    f"{home}/invoice-parser",
+    f"{home}/quant-bench",
     8,
     6,
-    [("Set up the project with uv and pytest", [T("Project initialised.")], 3000)],
+    [("Download the unsloth GGUFs with huggingface-cli", [T("3 quants downloaded.")], 3000)],
     age=10 * 86400,
 )
 
@@ -176,5 +188,6 @@ async def shoot(size, name):
         app.save_screenshot(str(DOCS / name))
 
 
-asyncio.run(shoot((160, 42), "screenshot-wide.svg"))
-asyncio.run(shoot((110, 48), "screenshot-narrow.svg"))
+if __name__ == "__main__":  # demo_gif.py imports the fake sessions only
+    asyncio.run(shoot((160, 42), "screenshot-wide.svg"))
+    asyncio.run(shoot((110, 48), "screenshot-narrow.svg"))

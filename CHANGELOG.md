@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [1.1.0] - unreleased
 
+### Added
+- Available on Homebrew: `brew install psychobarge/tap/pi-sessions`.
+
+### Changed
+- Faster first launch: a scan with an empty cache shows projects as they load
+  (newest first, with a `Scanning... N projects - M sessions` counter) instead
+  of waiting for every session file, and tool results are no longer
+  JSON-decoded when reading stats (~40% less time on a cold scan). Thx to 
+  u/whaleordolphin on reddit for bringing this issue to me.
+
 ## [1.0.0] — 2026-11-26
 
 ### Added
