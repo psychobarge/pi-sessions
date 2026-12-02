@@ -57,3 +57,21 @@ def test_growing_file_is_read_incrementally(tmp_path):
     incremental = get_token_stats(f, cache)
     assert incremental == compute_token_stats(f)
     assert incremental.total == 60 and incremental.messages == 7 and incremental.branches == 2
+
+
+def test_prune_survives_a_put_from_another_scan(tmp_path):
+    # a superseded scan's thread may put() while the newer one prunes
+    cache = TokenCache(tmp_path / "c.json")
+    f = tmp_path / "s.jsonl"
+    write_transcript(f)
+    stats, stat = compute_token_stats(f), f.stat()
+    cache.put(tmp_path / "gone.jsonl", stats, stat, stat.st_size, set())
+
+    class PutWhileChecked(set):
+        def __contains__(self, key):
+            cache.put(tmp_path / "late.jsonl", stats, stat, stat.st_size, set())
+            return super().__contains__(key)
+
+    cache.prune(PutWhileChecked())
+    assert cache.get_partial(tmp_path / "gone.jsonl") is None
+    assert cache.get_partial(tmp_path / "late.jsonl") is not None

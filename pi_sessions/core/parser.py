@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
@@ -18,6 +19,15 @@ from .models import Entry, TokenStats
 
 if TYPE_CHECKING:
     from .cache import TokenCache
+
+
+# toolResult/system messages hold most of a session's bytes but count neither as
+# messages nor as usage: only their place in the tree matters. pi writes compact
+# JSON with the keys in this order; any other spelling falls back to json.loads.
+_TREE_ONLY_LINE = re.compile(
+    rb'\{"type":"message","id":"([^"\\]*)","parentId":(?:null|"([^"\\]*)"),'
+    rb'"timestamp":"[^"\\]*","message":\{"role":"(?:toolResult|system)"'
+)
 
 
 def _load(line: str) -> dict | None:
@@ -88,6 +98,14 @@ def _read_token_stats(
         with open(jsonl_path, "rb") as f:
             f.seek(start)
             for raw in f:
+                # a line without its newline may still be cut short: parse it in full
+                m = _TREE_ONLY_LINE.match(raw) if raw.endswith(b"\n") else None
+                if m is not None:
+                    end += len(raw)
+                    ids.add(m[1].decode())
+                    if m[2] is not None:
+                        parents.add(m[2].decode())
+                    continue
                 obj = _load(raw.decode("utf-8", errors="replace"))
                 if obj is None and raw.strip() and not raw.endswith(b"\n"):
                     break  # still being written

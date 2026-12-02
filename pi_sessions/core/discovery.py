@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -86,14 +87,46 @@ def _latest_modified(p: Project) -> datetime:
     return max((s.modified or datetime.min) for s in p.sessions)
 
 
-def _scan_dir(base: Path, cache: TokenCache | None, seen_files: set[str] | None) -> list[Project]:
+def newest_first(projects: list[Project]) -> list[Project]:
+    """Active projects before archived ones, each group newest first."""
+    out = sorted(projects, key=_latest_modified, reverse=True)
+    out.sort(key=lambda p: p.is_archived)  # stable: keeps the date order inside each group
+    return out
+
+
+Progress = Callable[[list[Project]], None]
+
+
+def _dir_mtime(path: Path) -> float:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _scan_dir(
+    base: Path,
+    cache: TokenCache | None,
+    seen_files: set[str] | None,
+    on_progress: Progress | None = None,
+    archive: bool = False,
+) -> list[Project]:
     projects: list[Project] = []
-    for proj_dir in sorted(base.iterdir()):
-        if not proj_dir.is_dir():
-            continue
+    # newest first, so a progressive display starts with what was used last; a
+    # directory's mtime only moves when a file is added, the final sort is exact
+    dirs = sorted((d for d in base.iterdir() if d.is_dir()), key=_dir_mtime, reverse=True)
+    for proj_dir in dirs:
         project = _load_project(proj_dir, cache, seen_files)
-        if project.sessions:
-            projects.append(project)
+        if not project.sessions:
+            continue
+        if archive:
+            project.is_archived = True
+            for s in project.sessions:
+                s.is_archived = True
+                s.is_live = False
+        projects.append(project)
+        if on_progress is not None:
+            on_progress(projects[:])  # a copy: this list keeps growing
     projects.sort(key=_latest_modified, reverse=True)
     return projects
 
@@ -103,27 +136,28 @@ def discover_projects(
     cache: TokenCache | None = None,
     archive_base: Path | None = None,
     seen_files: set[str] | None = None,
+    on_progress: Progress | None = None,
 ) -> list[Project]:
     """Scan pi projects (and archived projects), newest first.
 
     With no `base`, the real sessions root and its archive are scanned.
     Callers passing a custom `base` (tests) never get the user's archive
     mixed in unless they pass `archive_base`. `seen_files` collects every
-    session file read, so the caller can prune the cache.
+    session file read, so the caller can prune the cache. `on_progress` gets
+    the projects loaded so far, after each one, so a caller can show a long
+    cold scan as it goes; they are unsorted (sorting each time would cost
+    O(n^2) on every scan), `newest_first` puts them in the result's order.
     """
     if base is None:
         base = SESSIONS_DIR
         archive_base = archive_base or SESSIONS_ARCHIVE_DIR
     if not base.is_dir():
         return []
-    projects = _scan_dir(base, cache, seen_files)
+    projects = _scan_dir(base, cache, seen_files, on_progress)
     archived: list[Project] = []
     if archive_base is not None and archive_base.is_dir():
-        archived = _scan_dir(archive_base, cache, seen_files)
-        for project in archived:
-            project.is_archived = True
-            for s in project.sessions:
-                s.is_archived = True
-                s.is_live = False
+        # progress on the archive still reports the active projects found before it
+        archive_progress = None if on_progress is None else lambda f: on_progress(projects + f)
+        archived = _scan_dir(archive_base, cache, seen_files, archive_progress, archive=True)
     # archived projects always come after active ones
     return projects + archived

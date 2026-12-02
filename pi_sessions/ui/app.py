@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import os
+import time
 from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
@@ -31,12 +32,12 @@ from textual.theme import Theme, ThemeProvider
 from textual.widget import Widget
 from textual.widgets import Button, Checkbox, DataTable, Footer, Header, HelpPanel, Input, Static
 from textual.widgets._footer import FooterKey
-from textual.worker import get_current_worker
+from textual.worker import WorkerCancelled, get_current_worker
 
 from .. import __version__
 from ..core.aliases import ProjectAliases
 from ..core.cache import TokenCache
-from ..core.discovery import discover_projects
+from ..core.discovery import discover_projects, newest_first
 from ..core.export import MARKDOWN, RAW, ExportError, export_session
 from ..core.manage import (
     ManageError,
@@ -1186,20 +1187,47 @@ class PiSessionsApp(App):
     def _scan(self) -> None:
         """Disk scan off the UI thread — the interface stays responsive."""
         seen: set[str] = set()
-        projects = discover_projects(cache=self._cache, seen_files=seen)
+        worker = get_current_worker()
+        last_push = time.monotonic()
+
+        def push(found: list[Project]) -> None:
+            # a cold scan can take seconds: show it as it goes, at most every
+            # 0.3s, so a warm scan (well under that) still renders only once
+            nonlocal last_push
+            if worker.is_cancelled:
+                # a thread cannot be stopped: end the superseded scan here, so it
+                # does not keep reading every file beside the newer one
+                raise WorkerCancelled
+            now = time.monotonic()
+            if now - last_push < 0.3:
+                return
+            last_push = now
+            found = newest_first(found)
+            self._aliases.apply(found)
+            self.call_from_thread(self._apply_projects, found, True)
+
+        try:
+            projects = discover_projects(cache=self._cache, seen_files=seen, on_progress=push)
+        except WorkerCancelled:
+            return
         # superseded by a newer scan: applying this one could undo a fresher result,
         # and saving would race the newer scan on the cache's .tmp file
-        if get_current_worker().is_cancelled:
+        if worker.is_cancelled:
             return
         self._aliases.apply(projects)
         self._cache.prune(seen)
         self._cache.save()
         self.call_from_thread(self._apply_projects, projects)
 
-    def _apply_projects(self, projects: list[Project]) -> None:
+    def _apply_projects(self, projects: list[Project], partial: bool = False) -> None:
         self.projects = projects
         self._refresh_projects_table()
         all_sessions = [s for p in self.projects for s in p.sessions]
+        if partial:
+            self._set_status(
+                f"Scanning... {len(self.projects)} projects - {len(all_sessions)} sessions"
+            )
+            return
         live_count = sum(1 for s in all_sessions if s.is_live)
         active = sum(1 for s in all_sessions if not s.is_archived)
         archived = sum(1 for s in all_sessions if s.is_archived)

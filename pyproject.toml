@@ -53,8 +53,8 @@ build-backend = "hatchling.build"
 packages = ["pi_sessions"]
 
 [tool.hatch.build.targets.sdist]
-# optional Quarto themes — repo only, never shipped in a package
-exclude = ["/extras"]
+# repo only, never shipped in a package: optional Quarto themes, README demo GIFs (~4.5 MB)
+exclude = ["/extras", "/docs/*.gif"]
 
 [tool.ruff]
 line-length = 100
