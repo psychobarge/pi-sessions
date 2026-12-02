@@ -32,7 +32,7 @@ from textual.theme import Theme, ThemeProvider
 from textual.widget import Widget
 from textual.widgets import Button, Checkbox, DataTable, Footer, Header, HelpPanel, Input, Static
 from textual.widgets._footer import FooterKey
-from textual.worker import get_current_worker
+from textual.worker import WorkerCancelled, get_current_worker
 
 from .. import __version__
 from ..core.aliases import ProjectAliases
@@ -1194,14 +1194,21 @@ class PiSessionsApp(App):
             # a cold scan can take seconds: show it as it goes, at most every
             # 0.3s, so a warm scan (well under that) still renders only once
             nonlocal last_push
+            if worker.is_cancelled:
+                # a thread cannot be stopped: end the superseded scan here, so it
+                # does not keep reading every file beside the newer one
+                raise WorkerCancelled
             now = time.monotonic()
-            if now - last_push < 0.3 or worker.is_cancelled:
+            if now - last_push < 0.3:
                 return
             last_push = now
             self._aliases.apply(found)
             self.call_from_thread(self._apply_projects, found, True)
 
-        projects = discover_projects(cache=self._cache, seen_files=seen, on_progress=push)
+        try:
+            projects = discover_projects(cache=self._cache, seen_files=seen, on_progress=push)
+        except WorkerCancelled:
+            return
         # superseded by a newer scan: applying this one could undo a fresher result,
         # and saving would race the newer scan on the cache's .tmp file
         if worker.is_cancelled:

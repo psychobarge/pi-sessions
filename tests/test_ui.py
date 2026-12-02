@@ -888,3 +888,26 @@ def test_slow_scan_shows_projects_as_they_load():
 
     asyncio.run(exercise())
     assert seen_partial == ["Scanning... 1 projects - 2 sessions"]
+
+
+def test_superseded_scan_stops_at_the_next_project():
+    projects = _fake_projects()
+    reached: list[str] = []
+
+    def discover(on_progress=None, **_kw):
+        appmod.get_current_worker().cancel()  # a newer scan took over
+        on_progress(projects[:1])
+        reached.append("past the cancel")
+        return projects
+
+    app = PiSessionsApp()
+
+    async def exercise():
+        with patch.object(appmod, "discover_projects", discover):
+            async with app.run_test(size=(120, 40)) as pilot:
+                await app.workers.wait_for_complete()
+                await pilot.pause()
+                assert app.is_running  # the worker ended quietly, not with an error
+
+    asyncio.run(exercise())
+    assert reached == []
