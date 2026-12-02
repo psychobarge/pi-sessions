@@ -87,6 +87,13 @@ def _latest_modified(p: Project) -> datetime:
     return max((s.modified or datetime.min) for s in p.sessions)
 
 
+def newest_first(projects: list[Project]) -> list[Project]:
+    """Active projects before archived ones, each group newest first."""
+    out = sorted(projects, key=_latest_modified, reverse=True)
+    out.sort(key=lambda p: p.is_archived)  # stable: keeps the date order inside each group
+    return out
+
+
 Progress = Callable[[list[Project]], None]
 
 
@@ -121,7 +128,7 @@ def _scan_dir(
                 s.is_live = False
         projects.append(project)
         if on_progress is not None:
-            on_progress((ahead or []) + sorted(projects, key=_latest_modified, reverse=True))
+            on_progress((ahead or []) + projects)
     projects.sort(key=_latest_modified, reverse=True)
     return projects
 
@@ -139,8 +146,9 @@ def discover_projects(
     Callers passing a custom `base` (tests) never get the user's archive
     mixed in unless they pass `archive_base`. `seen_files` collects every
     session file read, so the caller can prune the cache. `on_progress` gets
-    the projects loaded so far, sorted, after each one (the last call matches
-    the result), so a caller can show a long cold scan as it goes.
+    the projects loaded so far, after each one, so a caller can show a long
+    cold scan as it goes; they are unsorted (sorting each time would cost
+    O(n^2) on every scan), `newest_first` puts them in the result's order.
     """
     if base is None:
         base = SESSIONS_DIR

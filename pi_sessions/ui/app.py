@@ -37,7 +37,7 @@ from textual.worker import WorkerCancelled, get_current_worker
 from .. import __version__
 from ..core.aliases import ProjectAliases
 from ..core.cache import TokenCache
-from ..core.discovery import discover_projects
+from ..core.discovery import discover_projects, newest_first
 from ..core.export import MARKDOWN, RAW, ExportError, export_session
 from ..core.manage import (
     ManageError,
@@ -1202,6 +1202,7 @@ class PiSessionsApp(App):
             if now - last_push < 0.3:
                 return
             last_push = now
+            found = newest_first(found)
             self._aliases.apply(found)
             self.call_from_thread(self._apply_projects, found, True)
 
