@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import os
+import time
 from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
@@ -1186,20 +1187,39 @@ class PiSessionsApp(App):
     def _scan(self) -> None:
         """Disk scan off the UI thread — the interface stays responsive."""
         seen: set[str] = set()
-        projects = discover_projects(cache=self._cache, seen_files=seen)
+        worker = get_current_worker()
+        last_push = time.monotonic()
+
+        def push(found: list[Project]) -> None:
+            # a cold scan can take seconds: show it as it goes, at most every
+            # 0.3s, so a warm scan (well under that) still renders only once
+            nonlocal last_push
+            now = time.monotonic()
+            if now - last_push < 0.3 or worker.is_cancelled:
+                return
+            last_push = now
+            self._aliases.apply(found)
+            self.call_from_thread(self._apply_projects, found, True)
+
+        projects = discover_projects(cache=self._cache, seen_files=seen, on_progress=push)
         # superseded by a newer scan: applying this one could undo a fresher result,
         # and saving would race the newer scan on the cache's .tmp file
-        if get_current_worker().is_cancelled:
+        if worker.is_cancelled:
             return
         self._aliases.apply(projects)
         self._cache.prune(seen)
         self._cache.save()
         self.call_from_thread(self._apply_projects, projects)
 
-    def _apply_projects(self, projects: list[Project]) -> None:
+    def _apply_projects(self, projects: list[Project], partial: bool = False) -> None:
         self.projects = projects
         self._refresh_projects_table()
         all_sessions = [s for p in self.projects for s in p.sessions]
+        if partial:
+            self._set_status(
+                f"Scanning... {len(self.projects)} projects - {len(all_sessions)} sessions"
+            )
+            return
         live_count = sum(1 for s in all_sessions if s.is_live)
         active = sum(1 for s in all_sessions if not s.is_archived)
         archived = sum(1 for s in all_sessions if s.is_archived)

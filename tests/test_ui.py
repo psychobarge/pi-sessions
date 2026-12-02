@@ -860,3 +860,31 @@ def test_foxberry_code_theme():
     out = console.export_text(styles=True)
     assert "48;2;239;242;246" in out  # #EFF2F6 background
     assert "38;2;83;116;179" in out  # nord9 keyword
+
+
+def test_slow_scan_shows_projects_as_they_load():
+    projects = _fake_projects()
+    seen_partial: list[str] = []
+
+    def slow_discover(on_progress=None, **_kw):
+        on_progress(projects[:1])  # too soon after the scan started: not shown
+        appmod.time.sleep(0.35)
+        on_progress(projects[:1])
+        seen_partial.append(str(app.query_one("#status", Static).render()))
+        return projects
+
+    app = PiSessionsApp()
+
+    async def exercise():
+        with patch.object(appmod, "discover_projects", slow_discover):
+            async with app.run_test(size=(120, 40)) as pilot:
+                await app.workers.wait_for_complete()
+                await pilot.pause()
+                from textual.widgets import DataTable
+
+                assert app.query_one("#projects-table", DataTable).row_count == 2
+                status = str(app.query_one("#status", Static).render())
+                assert "Scanning" not in status and "3 sessions" in status
+
+    asyncio.run(exercise())
+    assert seen_partial == ["Scanning... 1 projects - 2 sessions"]

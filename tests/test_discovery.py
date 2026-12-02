@@ -119,3 +119,25 @@ def test_header_id_with_path_separators_is_ignored(fake_base):
     head["id"] = "../../../etc/evil"
     f.write_text("\n".join([json.dumps(head), *lines[1:]]) + "\n", encoding="utf-8")
     assert discover_projects(base=fake_base)[0].sessions[0].session_id == SID
+
+
+def test_progress_reports_projects_newest_directory_first(fake_base, tmp_path):
+    old = time.time() - 3600
+    os.utime(fake_base / PROJECT_DIR, (old, old))
+    newer = fake_base / "--tmp-newer--"
+    newer.mkdir()
+    write_transcript(session_file(newer), cwd="/tmp/newer")
+    arch_proj = tmp_path / "sessions-archive" / "--tmp-old-project--"
+    arch_proj.mkdir(parents=True)
+    write_transcript(session_file(arch_proj), cwd="/tmp/old-project")
+
+    calls: list[list] = []
+    result = discover_projects(
+        base=fake_base,
+        archive_base=tmp_path / "sessions-archive",
+        on_progress=lambda found: calls.append([(p.project_path, p.is_archived) for p in found]),
+    )
+    assert calls[0] == [("/tmp/newer", False)]  # the newest directory is read first
+    assert [len(c) for c in calls] == [1, 2, 3]
+    assert calls[-1] == [(p.project_path, p.is_archived) for p in result]
+    assert calls[-1][-1] == ("/tmp/old-project", True)
