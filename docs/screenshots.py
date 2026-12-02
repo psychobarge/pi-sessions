@@ -116,7 +116,10 @@ session(
     [
         (
             "Write a systemd unit that restarts llama-server on crash",
-            [C("write", path="llama-server.service"), T("Added `Restart=on-failure` and a health check.")],
+            [
+                C("write", path="llama-server.service"),
+                T("Added `Restart=on-failure` and a health check."),
+            ],
             9000,
         )
     ],
@@ -143,7 +146,10 @@ session(
     [
         (
             "Add a zsh alias to swap models with llama-swap",
-            [C("edit", path="zsh/aliases.zsh"), T("`lsw qwen` and `lsw gemma` hot-swap the model.")],
+            [
+                C("edit", path="zsh/aliases.zsh"),
+                T("`lsw qwen` and `lsw gemma` hot-swap the model."),
+            ],
             4000,
         )
     ],
