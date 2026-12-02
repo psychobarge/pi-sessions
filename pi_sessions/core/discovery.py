@@ -110,9 +110,7 @@ def _scan_dir(
     seen_files: set[str] | None,
     on_progress: Progress | None = None,
     archive: bool = False,
-    ahead: list[Project] | None = None,
 ) -> list[Project]:
-    """`ahead`: projects already found, reported before these to `on_progress`."""
     projects: list[Project] = []
     # newest first, so a progressive display starts with what was used last; a
     # directory's mtime only moves when a file is added, the final sort is exact
@@ -128,7 +126,7 @@ def _scan_dir(
                 s.is_live = False
         projects.append(project)
         if on_progress is not None:
-            on_progress((ahead or []) + projects)
+            on_progress(projects[:])  # a copy: this list keeps growing
     projects.sort(key=_latest_modified, reverse=True)
     return projects
 
@@ -158,6 +156,8 @@ def discover_projects(
     projects = _scan_dir(base, cache, seen_files, on_progress)
     archived: list[Project] = []
     if archive_base is not None and archive_base.is_dir():
-        archived = _scan_dir(archive_base, cache, seen_files, on_progress, True, projects)
+        # progress on the archive still reports the active projects found before it
+        archive_progress = None if on_progress is None else lambda f: on_progress(projects + f)
+        archived = _scan_dir(archive_base, cache, seen_files, archive_progress, archive=True)
     # archived projects always come after active ones
     return projects + archived
