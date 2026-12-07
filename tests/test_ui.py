@@ -887,7 +887,7 @@ def test_slow_scan_shows_projects_as_they_load():
                 assert "Scanning" not in status and "3 sessions" in status
 
     asyncio.run(exercise())
-    assert seen_partial == ["Scanning... 1 projects - 2 sessions"]
+    assert seen_partial == ["Scanning... 1 project - 2 sessions"]
 
 
 def test_superseded_scan_stops_at_the_next_project():
@@ -911,3 +911,11 @@ def test_superseded_scan_stops_at_the_next_project():
 
     asyncio.run(exercise())
     assert reached == []
+
+
+def test_plural():
+    assert [appmod.plural(n, "project") for n in (0, 1, 2)] == [
+        "0 projects",
+        "1 project",
+        "2 projects",
+    ]

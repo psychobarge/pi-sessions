@@ -213,6 +213,11 @@ def fmt_tokens(t: TokenStats) -> str:
     return str(total)
 
 
+def plural(n: int, noun: str) -> str:
+    """'1 session', '2 sessions'."""
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
+
+
 def fmt_date(dt: datetime | None) -> str:
     if dt is None:
         return "-"
@@ -1225,7 +1230,8 @@ class PiSessionsApp(App):
         all_sessions = [s for p in self.projects for s in p.sessions]
         if partial:
             self._set_status(
-                f"Scanning... {len(self.projects)} projects - {len(all_sessions)} sessions"
+                f"Scanning... {plural(len(self.projects), 'project')}"
+                f" - {plural(len(all_sessions), 'session')}"
             )
             return
         live_count = sum(1 for s in all_sessions if s.is_live)
@@ -1233,11 +1239,11 @@ class PiSessionsApp(App):
         archived = sum(1 for s in all_sessions if s.is_archived)
         extras = [f"+{archived} archived"] if archived else []
         proj_archived = sum(1 for p in self.projects if p.is_archived)
-        proj_label = f"{len(self.projects) - proj_archived} projects" + (
+        proj_label = plural(len(self.projects) - proj_archived, "project") + (
             f" (+{proj_archived} archived)" if proj_archived else ""
         )
         self._set_status(
-            f"{proj_label} - {active} sessions"
+            f"{proj_label} - {plural(active, 'session')}"
             + (f" ({', '.join(extras)})" if extras else "")
             + f" - {live_count} active"
         )
@@ -2027,7 +2033,7 @@ class PiSessionsApp(App):
                 return
             msg = (
                 f"PERMANENTLY delete project “{p.display_name}”\n"
-                f"({len(p.sessions)} sessions, {fmt_tokens(p.total_tokens)} tokens)?\n\n"
+                f"({plural(len(p.sessions), 'session')}, {fmt_tokens(p.total_tokens)} tokens)?\n\n"
                 f"If the sessions directory is synced between machines,\n"
                 f"the deletion will propagate to all of them."
             )
