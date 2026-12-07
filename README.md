@@ -1,13 +1,13 @@
 # pi-sessions
 
 [![PyPI version](https://img.shields.io/pypi/v/pi-sessions-tui)](https://pypi.org/project/pi-sessions-tui/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/psychobarge/pi-sessions/blob/main/LICENSE)
 [![pi companion](https://img.shields.io/badge/pi-companion-8A2BE2)](https://pi.dev)
 [![python](https://img.shields.io/badge/python-%3E%3D3.10-3776AB)](https://www.python.org)
 
 A terminal UI to browse, preview, resume and manage your [pi](https://pi.dev) coding agent sessions: every project on your machine, every session, and the conversation, without opening pi.
 
-![pi-sessions in a wide terminal](docs/screenshot-wide.svg)
+![pi-sessions in a wide terminal](https://raw.githubusercontent.com/psychobarge/pi-sessions/main/docs/screenshot-wide.svg)
 
 Based on a fork of [ccsessions](https://github.com/miskiewiczm/ccsessions) by Marek Miśkiewicz, which does the same for Claude Code.
 
@@ -29,19 +29,19 @@ Based on a fork of [ccsessions](https://github.com/miskiewiczm/ccsessions) by Ma
 
 **On a narrow terminal (half a screen) the panes stack**
 
-![pi-sessions in a narrow terminal](docs/screenshot-narrow.svg)
+![pi-sessions in a narrow terminal](https://raw.githubusercontent.com/psychobarge/pi-sessions/main/docs/screenshot-narrow.svg)
 
 **Resize panes and hide columns**
 
-![Resize panes and hide columns](docs/demo.gif)
+![Resize panes and hide columns](https://raw.githubusercontent.com/psychobarge/pi-sessions/main/docs/demo.gif)
 
 **Sort, filter and rename**
 
-![Sort, filter and rename](docs/demo-resume.gif)
+![Sort, filter and rename](https://raw.githubusercontent.com/psychobarge/pi-sessions/main/docs/demo-resume.gif)
 
 **Live theme preview**
 
-![Live theme preview](docs/demo-themes.gif)
+![Live theme preview](https://raw.githubusercontent.com/psychobarge/pi-sessions/main/docs/demo-themes.gif)
 
 ## Install
 
@@ -173,7 +173,7 @@ python docs/demo_gif.py      # regenerate the README GIFs (needs Chrome and Imag
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for version history and the changes from ccsessions.
+See [CHANGELOG.md](https://github.com/psychobarge/pi-sessions/blob/main/CHANGELOG.md) for version history and the changes from ccsessions.
 
 ## My pi extensions
 
