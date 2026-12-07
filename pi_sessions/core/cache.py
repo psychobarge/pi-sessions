@@ -72,7 +72,8 @@ class TokenCache:
 
     def prune(self, existing: set[str]) -> None:
         """Drop entries for files that no longer exist on disk."""
-        stale = [k for k in self._entries if k not in existing]
+        # list() copies the keys at once: a superseded scan may still put() from its thread
+        stale = [k for k in list(self._entries) if k not in existing]
         for k in stale:
             del self._entries[k]
             self._dirty = True

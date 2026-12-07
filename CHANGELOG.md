@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here.
 
+## [1.1.0] — 2026-12-07
+
+### Added
+- Available on Homebrew: `brew install psychobarge/tap/pi-sessions`. The
+  new-version notice suggests `brew upgrade pi-sessions` for such installs.
+
+### Changed
+- Faster first launch: a scan with an empty cache shows projects as they load
+  (newest first, with a `Scanning... N projects - M sessions` counter) instead
+  of waiting for every session file, and tool results are no longer
+  JSON-decoded when reading stats (~40% less time on a cold scan). Thx to
+  u/whaleordolphin on reddit for bringing this issue to me.
+
+### Fixed
+- Counts read "1 project" and "1 session" (not "1 projects", "1 sessions")
+  in the status bar and the delete-project dialog.
+
 ## [1.0.0] — 2026-11-26
 
 ### Added

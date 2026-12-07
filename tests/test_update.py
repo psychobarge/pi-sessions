@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pi_sessions.ui.app as appmod
 from pi_sessions import __version__
-from pi_sessions.core.update import is_newer
+from pi_sessions.core.update import is_newer, upgrade_command
 from pi_sessions.ui.app import PiSessionsApp
 
 
@@ -16,6 +16,18 @@ def test_is_newer():
     assert not is_newer("0.5.0", "0.5.0")
     assert not is_newer("0.4.0", "0.5.0")
     assert not is_newer("0.6.0rc1", "0.5.0")  # pre-releases never offered
+
+
+def test_upgrade_command_matches_installer():
+    cases = {
+        "/Users/x/.local/share/uv/tools/pi-sessions-tui": "uv tool upgrade pi-sessions-tui",
+        "/opt/homebrew/Cellar/pi-sessions/1.0.0/libexec": "brew upgrade pi-sessions",
+        "/opt/homebrew/opt/pi-sessions/libexec": "brew upgrade pi-sessions",
+        "/Users/x/.local/pipx/venvs/pi-sessions-tui": "pipx upgrade pi-sessions-tui",
+    }
+    for prefix, expected in cases.items():
+        with patch.object(sys, "prefix", prefix):
+            assert upgrade_command() == expected
 
 
 async def _subtitle(settings: dict) -> str:

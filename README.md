@@ -1,55 +1,78 @@
 # pi-sessions
 
 [![PyPI version](https://img.shields.io/pypi/v/pi-sessions-tui)](https://pypi.org/project/pi-sessions-tui/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/psychobarge/pi-sessions/blob/main/LICENSE)
 [![pi companion](https://img.shields.io/badge/pi-companion-8A2BE2)](https://pi.dev)
 [![python](https://img.shields.io/badge/python-%3E%3D3.10-3776AB)](https://www.python.org)
 
 A terminal UI to browse, preview, resume and manage your [pi](https://pi.dev) coding agent sessions: every project on your machine, every session, and the conversation, without opening pi.
 
-![pi-sessions in a wide terminal](docs/screenshot-wide.svg)
+![pi-sessions in a wide terminal](https://raw.githubusercontent.com/psychobarge/pi-sessions/main/docs/screenshot-wide.svg)
 
 Based on a fork of [ccsessions](https://github.com/miskiewiczm/ccsessions) by Marek Miśkiewicz, which does the same for Claude Code.
 
 ## Features
 
-- **Project & session browser** — every pi project on your machine, newest
-  first, with recently-active indicators (●), fork markers (⑂), message
-  counts, token usage and cost
-- **Conversation preview** — the tail of the active branch, rendered with
-  roles, Markdown for pi's replies, tool calls (⚙), `!` commands (⌘) and
-  compaction markers, without opening pi
-- **One-key resume** — `r` replaces the TUI with `pi --session <file>` in the
-  session's working directory; `c` copies the command to the clipboard (OSC 52)
-- **Archive & delete** — move sessions out of `pi --resume` (reversibly) or
-  delete them for good, per session or per project, with confirmation dialogs
-- **Resizable panes** — drag the borders between panes with the mouse; sizes
-  are remembered per layout across runs (`~/.config/pi-sessions/settings.json`)
-- **Export** — Markdown with YAML front matter (ready for Quarto/Pandoc) or the
-  raw JSONL, never overwriting an existing file
-- **Live document** — `l` keeps `_session_<id>.md` in sync with a running
-  session, so a live-reloading renderer can show it with LaTeX rendered
-- **Update check** — on launch, a newer PyPI release is shown in the header
-  with its upgrade command; nothing is installed for you. Disable with
-  `"check_updates": false` in `~/.config/pi-sessions/settings.json`;
-  `pisessions --version` prints the installed version
-- **Fast** — session metadata is cached per file (mtime + size), scanning runs
-  off the UI thread, previews read only the tail of large files
+- **Every project, every session** : newest first, with message count, tokens and cost
+- **Live at a glance** : 🟢 marks a session active in the last 2 minutes
+- **Preview without pi** : the conversation tail, Markdown rendered, tool calls marked ⚙️
+- **One-key resume** : `r` reopens the session in pi, `c` copies the command
+- **Sort, filter, rename** : click a column header, `/` to filter, `n` to rename
+- **Archive & delete** : per session or per project, reversible archiving
+- **Export** : Markdown (Quarto/Pandoc ready) or raw JSONL
+- **Live document** : `l` keeps a Markdown copy of a running session in sync
+- **Your layout** : drag pane borders, hide columns, pick a theme; all remembered
+- **Fast** : projects appear as they load, metadata cached per file
+- **Update check** : a newer release shows in the header with its upgrade command
+
+## Demo
+
+**On a narrow terminal (half a screen) the panes stack**
+
+![pi-sessions in a narrow terminal](https://raw.githubusercontent.com/psychobarge/pi-sessions/main/docs/screenshot-narrow.svg)
+
+**Resize panes and hide columns**
+
+![Resize panes and hide columns](https://raw.githubusercontent.com/psychobarge/pi-sessions/main/docs/demo.gif)
+
+**Sort, filter and rename**
+
+![Sort, filter and rename](https://raw.githubusercontent.com/psychobarge/pi-sessions/main/docs/demo-resume.gif)
+
+**Live theme preview**
+
+![Live theme preview](https://raw.githubusercontent.com/psychobarge/pi-sessions/main/docs/demo-themes.gif)
 
 ## Install
 
+Needs Python ≥ 3.10 on macOS or Linux; `pi` on your PATH only for resuming.
+Each method installs the `pisessions` command.
+
+### Homebrew (macOS / Linux)
+
 ```bash
-pipx install pi-sessions-tui        # or: uv tool install pi-sessions-tui
+brew install psychobarge/tap/pi-sessions
+```
+
+### pipx or uv
+
+```bash
+pipx install pi-sessions-tui
+# or
+uv tool install pi-sessions-tui
+```
+
+### From source
+
+```bash
 git clone https://github.com/psychobarge/pi-sessions && pip install -e pi-sessions
 ```
 
-Each installs the `pisessions` command. To run it without installing, use uv:
+### Without installing
 
 ```bash
 uvx --from pi-sessions-tui pisessions
 ```
-
-Needs Python ≥ 3.10 on macOS or Linux; `pi` on your PATH only for resuming.
 
 ## Use
 
@@ -77,10 +100,6 @@ pisessions --version # show version
 `a` and `d` act on the **session** when the Sessions pane is focused and on
 the whole **project** when the Projects pane is focused.
 
-On a narrow terminal (half a screen) the panes stack instead:
-
-![pi-sessions in a narrow terminal](docs/screenshot-narrow.svg)
-
 ### Use as a picker
 
 A terminal application can open the same browser and handle the session itself:
@@ -107,14 +126,14 @@ stops updating when the picker exits and leaves its Markdown file in place.
 | --- | --- | --- |
 | `PI_SESSIONS_ROOT` | pi's own (`PI_CODING_AGENT_SESSION_DIR`, `$PI_CODING_AGENT_DIR/sessions`, `~/.pi/agent/sessions`) | Where to read sessions |
 | `PI_SESSIONS_PI_BIN` | `pi` | Command used to resume |
-| `PI_SESSIONS_RESUME_ROOT` | — | Rewrite the sessions root in resume commands, for a pi that sees it elsewhere (container) |
+| `PI_SESSIONS_RESUME_ROOT` | - | Rewrite the sessions root in resume commands, for a pi that sees it elsewhere (container) |
 | `PI_SESSIONS_LIVE_SECONDS` | `120` | Recently-active threshold |
 | `PI_SESSIONS_TRASH` | `0` | Delete through the `trash` command |
 | `PI_SESSIONS_LIVE_DIR` | session cwd | Where live documents go (use a plain directory for Quarto projects) |
 | `PI_SESSIONS_REFRESH_SECONDS` | `10` | Auto-refresh interval, `0` disables |
 | `PI_SESSIONS_THEME` | saved choice, else `ansi-dark` | Textual theme |
 | `PI_SESSIONS_CODE_THEME` | follows the theme | Pygments style for code blocks |
-| `PI_SESSIONS_NERD_FONT`, `PI_SESSIONS_EYE`, `PI_SESSIONS_EYE_OFF` | — | Live-document glyphs |
+| `PI_SESSIONS_NERD_FONT`, `PI_SESSIONS_EYE`, `PI_SESSIONS_EYE_OFF` | - | Live-document glyphs |
 
 Settings and project aliases live in `~/.config/pi-sessions/`, the cache in
 `~/.cache/pi-sessions/`.
@@ -145,15 +164,16 @@ no network requests.
 pip install -e . --group dev
 pytest
 python docs/screenshots.py   # regenerate the README screenshots from fake sessions
+python docs/demo_gif.py      # regenerate the README GIFs (needs Chrome and ImageMagick)
 ```
 
 ## Known limitations
 
-- **"Running" is a guess.** pi keeps no record of running sessions and writes to the session file only when something happens, so ● means *modified in the last `PI_SESSIONS_LIVE_SECONDS` seconds* (default 120). Sessions marked this way cannot be archived, deleted or renamed. A session still open in pi but idle past that delay shows as stopped, and nothing stops you from archiving, deleting or renaming it: close it in pi first (renaming an open session leaves the name on a dead branch, so pi ignores it).
+- **"Running" is a guess.** pi keeps no record of running sessions and writes to the session file only when something happens, so 🟢 means *modified in the last `PI_SESSIONS_LIVE_SECONDS` seconds* (default 120). Sessions marked this way cannot be archived, deleted or renamed. A session still open in pi but idle past that delay shows as stopped, and nothing stops you from archiving, deleting or renaming it: close it in pi first (renaming an open session leaves the name on a dead branch, so pi ignores it).
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for version history and the changes from ccsessions.
+See [CHANGELOG.md](https://github.com/psychobarge/pi-sessions/blob/main/CHANGELOG.md) for version history and the changes from ccsessions.
 
 ## My pi extensions
 

@@ -3,12 +3,15 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime
+from pathlib import Path
 
 from conftest import PROJECT_DIR, SID, session_file, write_transcript
 
 from pi_sessions.core.cache import TokenCache
-from pi_sessions.core.discovery import discover_projects
+from pi_sessions.core.discovery import discover_projects, newest_first
 from pi_sessions.core.manage import ARCHIVE_SUBDIR
+from pi_sessions.core.models import Project, Session
 
 
 def test_metadata_comes_from_the_session_file(fake_base):
@@ -119,3 +122,41 @@ def test_header_id_with_path_separators_is_ignored(fake_base):
     head["id"] = "../../../etc/evil"
     f.write_text("\n".join([json.dumps(head), *lines[1:]]) + "\n", encoding="utf-8")
     assert discover_projects(base=fake_base)[0].sessions[0].session_id == SID
+
+
+def test_progress_reports_projects_newest_directory_first(fake_base, tmp_path):
+    old = time.time() - 3600
+    os.utime(fake_base / PROJECT_DIR, (old, old))
+    newer = fake_base / "--tmp-newer--"
+    newer.mkdir()
+    write_transcript(session_file(newer), cwd="/tmp/newer")
+    arch_proj = tmp_path / "sessions-archive" / "--tmp-old-project--"
+    arch_proj.mkdir(parents=True)
+    write_transcript(session_file(arch_proj), cwd="/tmp/old-project")
+
+    calls: list[list] = []
+    last: list = []
+
+    def progress(found):
+        calls.append([(p.project_path, p.is_archived) for p in found])
+        last[:] = found
+
+    result = discover_projects(
+        base=fake_base, archive_base=tmp_path / "sessions-archive", on_progress=progress
+    )
+    assert calls[0] == [("/tmp/newer", False)]  # the newest directory is read first
+    assert [len(c) for c in calls] == [1, 2, 3]
+    assert [(p.project_path, p.is_archived) for p in newest_first(last)] == [
+        (p.project_path, p.is_archived) for p in result
+    ]
+    assert result[-1].project_path == "/tmp/old-project" and result[-1].is_archived
+
+
+def test_newest_first_puts_archived_projects_last():
+    def proj(name: str, day: int, archived: bool = False) -> Project:
+        s = Session(session_id=name, jsonl_path=Path(f"/x/{name}.jsonl"), project_path=name)
+        s.modified = datetime(2026, 10, day)
+        return Project(name, Path(name), [s], is_archived=archived)
+
+    old, new, arch = proj("old", 1), proj("new", 3), proj("arch", 9, archived=True)
+    assert [p.project_path for p in newest_first([arch, old, new])] == ["new", "old", "arch"]

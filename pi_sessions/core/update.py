@@ -45,7 +45,11 @@ def is_newer(latest: str, current: str) -> bool:
 
 
 def upgrade_command() -> str:
-    # uv tools live under .../uv/tools/<name>; anything else is assumed pipx
-    if "/uv/tools/" in sys.prefix.replace("\\", "/"):
+    # uv tools live under .../uv/tools/<name>; Homebrew's venv under Cellar/<formula>/<ver>/libexec
+    # or its opt/<formula>/libexec symlink; anything else is assumed pipx
+    prefix = sys.prefix.replace("\\", "/")
+    if "/uv/tools/" in prefix:
         return "uv tool upgrade pi-sessions-tui"
+    if "/Cellar/pi-sessions/" in prefix or "/opt/pi-sessions/libexec" in prefix:
+        return "brew upgrade pi-sessions"
     return "pipx upgrade pi-sessions-tui"
