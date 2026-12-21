@@ -150,7 +150,7 @@ The `foxberry` light theme is by
 
 ### Gentle Shell
 
-`pisessions --harness gentle-shell` (or `PI_SESSIONS_HARNESS=gentle-shell`) browses the
+`pisessions -gs` (short for `--harness gentle-shell`, or `PI_SESSIONS_HARNESS=gentle-shell`) browses the
 sessions of the isolated Gentle Shell home (`$GENTLE_SHELL_HOME/sessions`, default
 `~/.gentle-shell/agent/sessions`) and resumes with `gentle-shell --session <file>` —
 Gentle Shell forwards every non-option argument to pi unchanged, so the resume is

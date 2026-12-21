@@ -20,13 +20,23 @@ def main(argv: list[str] | None = None) -> int:
         help="launcher used to resume sessions (default pi; also PI_SESSIONS_HARNESS)",
     )
     parser.add_argument(
+        "-gs",
+        "--gentle-shell",
+        action="store_true",
+        help="shorthand for --harness gentle-shell",
+    )
+    parser.add_argument(
         "--select", action="store_true", help="select a session without launching Pi"
     )
     parser.add_argument(
         "--output", type=Path, metavar="FILE", help="new file for the selected path (JSON string)"
     )
     args = parser.parse_args(argv)
-    if args.harness:
+    if args.gentle_shell:
+        if args.harness and args.harness != "gentle-shell":
+            parser.error("-gs is shorthand for --harness gentle-shell")
+        os.environ["PI_SESSIONS_HARNESS"] = "gentle-shell"
+    elif args.harness:
         os.environ["PI_SESSIONS_HARNESS"] = args.harness
     if args.select and args.output is None:
         parser.error("--select requires --output FILE")
