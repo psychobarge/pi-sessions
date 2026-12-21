@@ -6,6 +6,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from .harness import harness
 from .manage import SESSIONS_DIR
 
 
@@ -21,7 +22,12 @@ class ResumeError(RuntimeError):
 
 
 def pi_bin() -> str:
-    return os.environ.get("PI_SESSIONS_PI_BIN", "").strip() or "pi"
+    override = os.environ.get("PI_SESSIONS_PI_BIN", "").strip()
+    if override:
+        return override
+    # Gentle Shell forwards every non-option argument to pi unchanged, so
+    # `gentle-shell --session <file>` resumes exactly like `pi --session`.
+    return "gentle-shell" if harness() == "gentle-shell" else "pi"
 
 
 def session_arg(req: ResumeRequest) -> str:

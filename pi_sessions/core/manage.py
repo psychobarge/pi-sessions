@@ -8,6 +8,7 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .harness import gentle_shell_home, harness
 from .models import Project, Session
 
 ARCHIVE_SUBDIR = "archived"
@@ -17,12 +18,16 @@ def sessions_root() -> Path:
     """Where pi keeps its sessions, resolved the way pi does.
 
     PI_SESSIONS_ROOT (ours) wins, for a root pi itself cannot tell us about
-    — e.g. a host directory mounted into a pi container.
+    — e.g. a host directory mounted into a pi container. With
+    PI_SESSIONS_HARNESS=gentle-shell the isolated Gentle Shell home wins over
+    the pi defaults, unless one of the explicit overrides above is set.
     """
     for var in ("PI_SESSIONS_ROOT", "PI_CODING_AGENT_SESSION_DIR"):
         value = os.environ.get(var, "").strip()
         if value:
             return Path(value).expanduser()
+    if harness() == "gentle-shell":
+        return gentle_shell_home() / "sessions"
     agent_dir = os.environ.get("PI_CODING_AGENT_DIR", "").strip()
     base = Path(agent_dir).expanduser() if agent_dir else Path.home() / ".pi" / "agent"
     return base / "sessions"

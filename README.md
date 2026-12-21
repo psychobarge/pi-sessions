@@ -131,6 +131,7 @@ stops updating when the picker exits and leaves its Markdown file in place.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PI_SESSIONS_ROOT` | pi's own (`PI_CODING_AGENT_SESSION_DIR`, `$PI_CODING_AGENT_DIR/sessions`, `~/.pi/agent/sessions`) | Where to read sessions |
+| `PI_SESSIONS_HARNESS` | `pi` | `gentle-shell` reads the isolated Gentle Shell home (`$GENTLE_SHELL_HOME`, default `~/.gentle-shell/agent`) and resumes with `gentle-shell --session` |
 | `PI_SESSIONS_PI_BIN` | `pi` | Command used to resume |
 | `PI_SESSIONS_RESUME_ROOT` | - | Rewrite the sessions root in resume commands, for a pi that sees it elsewhere (container) |
 | `PI_SESSIONS_LIVE_SECONDS` | `120` | Recently-active threshold |
@@ -146,6 +147,14 @@ Settings and project aliases live in `~/.config/pi-sessions/`, the cache in
 
 The `foxberry` light theme is by
 [miskiewiczm](https://github.com/miskiewiczm/foxberry) (MIT).
+
+### Gentle Shell
+
+`pisessions -gs` (short for `--harness gentle-shell`, or `PI_SESSIONS_HARNESS=gentle-shell`) browses the
+sessions of the isolated Gentle Shell home (`$GENTLE_SHELL_HOME/sessions`, default
+`~/.gentle-shell/agent/sessions`) and resumes with `gentle-shell --session <file>` —
+Gentle Shell forwards every non-option argument to pi unchanged, so the resume is
+identical to pi's. Explicit `PI_SESSIONS_ROOT` / `PI_SESSIONS_PI_BIN` still win.
 
 ### pi in a container
 

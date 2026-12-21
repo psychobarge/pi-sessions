@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from unittest.mock import Mock
 
 import pytest
@@ -77,6 +78,21 @@ def test_picker_requires_both_arguments(commands, argv):
         cli.main(argv)
     assert error.value.code == 2
     launch.assert_not_called()
+
+
+def test_gs_shorthand_sets_harness(commands, tmp_path):
+    app, _, _ = commands
+    app.run.return_value = None
+    output = tmp_path / "r.json"
+    assert cli.main(["-gs", "--select", "--output", str(output)]) == 0
+    assert os.environ.get("PI_SESSIONS_HARNESS") == "gentle-shell"
+    os.environ.pop("PI_SESSIONS_HARNESS", None)
+
+
+def test_gs_conflicts_with_pi_harness(commands):
+    with pytest.raises(SystemExit) as error:
+        cli.main(["-gs", "--harness", "pi", "--select", "--output", "r.json"])
+    assert error.value.code == 2
 
 
 def test_default_mode_still_resumes(commands):

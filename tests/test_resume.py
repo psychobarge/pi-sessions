@@ -18,6 +18,25 @@ def test_command_skips_cd_for_missing_directory(tmp_path):
     assert cmd == "pi --session /s/f.jsonl"
 
 
+def test_gentle_shell_harness_changes_bin_and_command(monkeypatch):
+    monkeypatch.setenv("PI_SESSIONS_HARNESS", "gentle-shell")
+    cmd = build_resume_command(ResumeRequest("abc", "", "/s/f.jsonl"))
+    assert cmd == "gentle-shell --session /s/f.jsonl"
+
+
+def test_pi_bin_override_wins_over_harness(monkeypatch):
+    monkeypatch.setenv("PI_SESSIONS_HARNESS", "gentle-shell")
+    monkeypatch.setenv("PI_SESSIONS_PI_BIN", "my-pi")
+    cmd = build_resume_command(ResumeRequest("abc", "", "/s/f.jsonl"))
+    assert cmd == "my-pi --session /s/f.jsonl"
+
+
+def test_unknown_harness_falls_back_to_pi(monkeypatch):
+    monkeypatch.setenv("PI_SESSIONS_HARNESS", "gentle")
+    cmd = build_resume_command(ResumeRequest("abc", "", "/s/f.jsonl"))
+    assert cmd == "pi --session /s/f.jsonl"
+
+
 def test_pi_bin_and_resume_root_overrides(tmp_path, monkeypatch):
     monkeypatch.setenv("PI_SESSIONS_PI_BIN", "my-pi")
     monkeypatch.setenv("PI_SESSIONS_RESUME_ROOT", "/root/.pi/agent/sessions")
