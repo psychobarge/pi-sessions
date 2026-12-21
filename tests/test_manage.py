@@ -102,6 +102,21 @@ def test_sessions_root_follows_pi_env_vars(monkeypatch, tmp_path):
     assert sessions_root() == tmp_path / "mine"
 
 
+def test_sessions_root_gentle_shell_home(monkeypatch, tmp_path):
+    for var in (
+        "PI_SESSIONS_ROOT",
+        "PI_CODING_AGENT_SESSION_DIR",
+        "PI_CODING_AGENT_DIR",
+        "GENTLE_SHELL_HOME",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("PI_SESSIONS_HARNESS", "gentle-shell")
+    monkeypatch.setenv("GENTLE_SHELL_HOME", str(tmp_path / "gh"))
+    assert sessions_root() == tmp_path / "gh" / "sessions"
+    monkeypatch.setenv("PI_SESSIONS_ROOT", str(tmp_path / "mine"))
+    assert sessions_root() == tmp_path / "mine"
+
+
 def test_rename_session_appends_chained_session_info(fake_base):
     s = _session(fake_base)
     mtime = s.jsonl_path.stat().st_mtime
